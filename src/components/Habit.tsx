@@ -54,8 +54,17 @@ function Habit(props: { habit: HabitType }) {
 
   return (
     <>
-      <IonButton color="light" id={"open-modal" + props.habit.id} size="large" className="ion-margin text-white">
-        {props.habit.name}
+      <IonButton
+        color="light"
+        id={"open-modal" + props.habit.id}
+        size="large"
+        className="text-white aspect-square w-full"
+      >
+        <div className="grid grid-rows-3">
+          <div className="text-ellipsis">{props.habit.name}</div>
+          <div className="text-sm">today: {props.habit.todaysNumber}</div>
+          <div className="text-sm">total: {props.habit.total}</div>
+        </div>
       </IonButton>
       <IonModal ref={modal} trigger={"open-modal" + props.habit.id}>
         <IonHeader>

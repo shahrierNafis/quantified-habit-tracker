@@ -129,11 +129,13 @@ const Home: React.FC = () => {
             },
           ]}
         ></IonAlert>
-        <IonContent className="ion-padding">
-          {habits.map((habit) => (
-            <Habit key={habit.id} habit={habit} />
-          ))}
-        </IonContent>
+        <div className="w-full px-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+            {habits.map((habit) => (
+              <Habit key={habit.id} habit={habit} />
+            ))}
+          </div>
+        </div>
       </IonContent>
 
       <BackupModal isOpen={backupOpen} onClose={() => setBackupOpen(false)} />
