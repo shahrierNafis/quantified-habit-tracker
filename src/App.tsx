@@ -33,7 +33,9 @@ import "@ionic/react/css/palettes/dark.system.css";
 /* Theme variables */
 import "./theme/variables.css";
 
-setupIonicReact();
+setupIonicReact({
+  experimentalCloseWatcher: true,
+});
 const basename = import.meta.env.BASE_URL.replace(/\/$/, "");
 // → "/quantified-habit-tracker"
 const App: React.FC = () => (
