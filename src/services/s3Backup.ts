@@ -2,6 +2,7 @@ import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3
 import { BackupConfig, useBackupStore } from "../storages/backupStore";
 import { HabitType, useHabitStore } from "../storages/zustandStore";
 import { TimerType, useTimerStore } from "../storages/timerStore";
+import { notifyBackup } from "./notifier";
 
 type BackupFile = {
   version: 1 | 2;
@@ -137,6 +138,24 @@ export function runBackup(opts: { onlyIfChanged?: boolean } = {}): Promise<boole
   })();
 
   return inFlight;
+}
+
+/** Runs a backup and sends configured backup notifications for the resulting outcome. */
+export async function runBackupAndNotify(opts: { onlyIfChanged?: boolean } = {}): Promise<boolean> {
+  const { habits, deletedIds } = useHabitStore.getState();
+  const { timers, deletedIds: deletedTimers } = useTimerStore.getState();
+  const beforeHash = hashBackupData(habits, deletedIds, timers, deletedTimers);
+  const lastHash = useBackupStore.getState().lastBackedUpHash;
+  const changed = beforeHash !== lastHash;
+
+  const ok = await runBackup(opts);
+  await notifyBackup(useBackupStore.getState().notifications, {
+    ok,
+    changed,
+    habits: useHabitStore.getState().habits,
+    error: useBackupStore.getState().lastError ?? undefined,
+  });
+  return ok;
 }
 
 /** True when auto-backup is on, the interval has elapsed, and there are unsaved changes. */

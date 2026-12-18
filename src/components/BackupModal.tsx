@@ -16,13 +16,21 @@ import {
   IonTitle,
   IonToast,
   IonToolbar,
+  IonToggle,
 } from "@ionic/react";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/shallow";
-import { BackupConfig, EMPTY_CONFIG, useBackupStore } from "../storages/backupStore";
+import {
+  BackupConfig,
+  EMPTY_CONFIG,
+  NotificationConfig,
+  NotifyMode,
+  useBackupStore,
+} from "../storages/backupStore";
 import { useHabitStore } from "../storages/zustandStore";
 import { useTimerStore } from "../storages/timerStore";
-import { hashBackupData, syncFromRemote, runBackup } from "../services/s3Backup";
+import { hashBackupData, syncFromRemote, runBackupAndNotify } from "../services/s3Backup";
+import { notifyBackup } from "../services/notifier";
 
 type Props = { isOpen: boolean; onClose: () => void };
 
@@ -44,9 +52,10 @@ const FIELDS: { key: keyof BackupConfig; label: string; placeholder?: string; ty
 ];
 
 const BackupModal: React.FC<Props> = ({ isOpen, onClose }) => {
-  const { config, intervalMinutes, lastBackupAt, lastBackedUpHash, status, lastError } = useBackupStore(
+  const { config, notifications, intervalMinutes, lastBackupAt, lastBackedUpHash, status, lastError } = useBackupStore(
     useShallow((s) => ({
       config: s.config,
+      notifications: s.notifications,
       intervalMinutes: s.intervalMinutes,
       lastBackupAt: s.lastBackupAt,
       lastBackedUpHash: s.lastBackedUpHash,
@@ -60,11 +69,15 @@ const BackupModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const deletedTimers = useTimerStore((s) => s.deletedIds);
 
   const [draft, setDraft] = useState<BackupConfig>(config ?? EMPTY_CONFIG);
+  const [draftNotifications, setDraftNotifications] = useState<NotificationConfig>(notifications);
   const [toast, setToast] = useState<string | null>(null);
 
   // Reset the form to the saved values each time the modal opens.
   useEffect(() => {
-    if (isOpen) setDraft(config ?? EMPTY_CONFIG);
+    if (isOpen) {
+      setDraft(config ?? EMPTY_CONFIG);
+      setDraftNotifications(notifications);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
@@ -73,6 +86,11 @@ const BackupModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const upToDate =
     !!config && lastBackedUpHash === hashBackupData(habits, deletedHabits, timers, deletedTimers);
   const lastBackupText = lastBackupAt ? new Date(lastBackupAt).toLocaleString() : null;
+  const hasNotificationConfigured =
+    (draftNotifications.telegram.enabled &&
+      !!draftNotifications.telegram.botToken &&
+      !!draftNotifications.telegram.chatId) ||
+    (draftNotifications.discord.enabled && !!draftNotifications.discord.webhookUrl);
 
   const statusText = (() => {
     if (!config) return "Not set up. Save your bucket details to start backing up.";
@@ -97,7 +115,8 @@ const BackupModal: React.FC<Props> = ({ isOpen, onClose }) => {
     // Connecting: merge what's in the bucket (new habits in, deleted habits out), then back up.
     const result = await syncFromRemote();
     if (result === null) return; // error is shown in the status line
-    const ok = await runBackup();
+    useBackupStore.getState().setNotifications(draftNotifications);
+    const ok = await runBackupAndNotify();
     if (!ok) return;
     const { added, removed } = result;
     const parts = [
@@ -110,7 +129,8 @@ const BackupModal: React.FC<Props> = ({ isOpen, onClose }) => {
   };
 
   const handleBackupNow = async () => {
-    const ok = await runBackup();
+    useBackupStore.getState().setNotifications(draftNotifications);
+    const ok = await runBackupAndNotify();
     if (ok) setToast("Backup complete.");
   };
 
@@ -166,6 +186,144 @@ const BackupModal: React.FC<Props> = ({ isOpen, onClose }) => {
               Runs while the app is open, and only when something has changed.
             </IonNote>
           </IonList>
+
+          <IonList lines="full" inset>
+            <IonListHeader>
+              <IonLabel className="ion-padding-horizontal">Notifications</IonLabel>
+            </IonListHeader>
+
+            <IonItem>
+              <IonToggle
+                checked={draftNotifications.telegram.enabled}
+                onIonChange={(event) =>
+                  setDraftNotifications((current) => ({
+                    ...current,
+                    telegram: { ...current.telegram, enabled: event.detail.checked },
+                  }))
+                }
+              >
+                Telegram
+              </IonToggle>
+            </IonItem>
+            {draftNotifications.telegram.enabled && (
+              <>
+                <IonItem>
+                  <IonInput
+                    label="Bot token"
+                    labelPlacement="stacked"
+                    type="password"
+                    value={draftNotifications.telegram.botToken}
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck={false}
+                    onIonInput={(event) =>
+                      setDraftNotifications((current) => ({
+                        ...current,
+                        telegram: { ...current.telegram, botToken: String(event.detail.value ?? "") },
+                      }))
+                    }
+                  />
+                </IonItem>
+                <IonItem>
+                  <IonInput
+                    label="Chat ID"
+                    labelPlacement="stacked"
+                    value={draftNotifications.telegram.chatId}
+                    onIonInput={(event) =>
+                      setDraftNotifications((current) => ({
+                        ...current,
+                        telegram: { ...current.telegram, chatId: String(event.detail.value ?? "") },
+                      }))
+                    }
+                  />
+                </IonItem>
+                <IonItem>
+                  <IonSelect
+                    label="Notify"
+                    value={draftNotifications.telegram.mode}
+                    onIonChange={(event) =>
+                      setDraftNotifications((current) => ({
+                        ...current,
+                        telegram: { ...current.telegram, mode: event.detail.value as NotifyMode },
+                      }))
+                    }
+                  >
+                    <IonSelectOption value="always">Every backup</IonSelectOption>
+                    <IonSelectOption value="onChange">Only on changes</IonSelectOption>
+                    <IonSelectOption value="onError">Only on errors</IonSelectOption>
+                  </IonSelect>
+                </IonItem>
+              </>
+            )}
+
+            <IonItem>
+              <IonToggle
+                checked={draftNotifications.discord.enabled}
+                onIonChange={(event) =>
+                  setDraftNotifications((current) => ({
+                    ...current,
+                    discord: { ...current.discord, enabled: event.detail.checked },
+                  }))
+                }
+              >
+                Discord
+              </IonToggle>
+            </IonItem>
+            {draftNotifications.discord.enabled && (
+              <>
+                <IonItem>
+                  <IonInput
+                    label="Webhook URL"
+                    labelPlacement="stacked"
+                    type="url"
+                    value={draftNotifications.discord.webhookUrl}
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck={false}
+                    onIonInput={(event) =>
+                      setDraftNotifications((current) => ({
+                        ...current,
+                        discord: { ...current.discord, webhookUrl: String(event.detail.value ?? "") },
+                      }))
+                    }
+                  />
+                </IonItem>
+                <IonItem>
+                  <IonSelect
+                    label="Notify"
+                    value={draftNotifications.discord.mode}
+                    onIonChange={(event) =>
+                      setDraftNotifications((current) => ({
+                        ...current,
+                        discord: { ...current.discord, mode: event.detail.value as NotifyMode },
+                      }))
+                    }
+                  >
+                    <IonSelectOption value="always">Every backup</IonSelectOption>
+                    <IonSelectOption value="onChange">Only on changes</IonSelectOption>
+                    <IonSelectOption value="onError">Only on errors</IonSelectOption>
+                  </IonSelect>
+                </IonItem>
+              </>
+            )}
+          </IonList>
+
+          <IonButton
+            expand="block"
+            fill="outline"
+            disabled={!hasNotificationConfigured}
+            onClick={async () => {
+              useBackupStore.getState().setNotifications(draftNotifications);
+              const sent = await notifyBackup(draftNotifications, {
+                ok: true,
+                changed: true,
+                habits: useHabitStore.getState().habits,
+              }, true);
+              setToast(sent ? "Test notification sent." : "Test notification failed.");
+            }}
+          >
+            Send test notification
+          </IonButton>
 
           <IonList lines="full" inset>
             <IonListHeader>

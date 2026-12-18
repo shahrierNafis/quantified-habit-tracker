@@ -11,6 +11,23 @@ export type BackupConfig = {
   objectKey: string; // file name inside the bucket
 };
 
+export type NotifyMode = "always" | "onChange" | "onError";
+
+export type ChannelConfig = {
+  enabled: boolean;
+  mode: NotifyMode;
+};
+
+export type NotificationConfig = {
+  telegram: ChannelConfig & { botToken: string; chatId: string };
+  discord: ChannelConfig & { webhookUrl: string };
+};
+
+export const DEFAULT_NOTIFICATIONS: NotificationConfig = {
+  telegram: { enabled: false, mode: "onChange", botToken: "", chatId: "" },
+  discord: { enabled: false, mode: "onChange", webhookUrl: "" },
+};
+
 export const EMPTY_CONFIG: BackupConfig = {
   endpoint: "",
   region: "auto",
@@ -24,6 +41,7 @@ export type SyncStatus = "idle" | "syncing" | "error";
 
 interface BackupState {
   config: BackupConfig | null;
+  notifications: NotificationConfig;
   /** 0 = automatic backup off */
   intervalMinutes: number;
   lastBackupAt: string | null; // ISO date of last successful upload
@@ -32,6 +50,7 @@ interface BackupState {
   lastError: string | null; // not persisted
 
   setConfig: (config: BackupConfig | null) => void;
+  setNotifications: (notifications: NotificationConfig) => void;
   setIntervalMinutes: (minutes: number) => void;
   setSyncing: () => void;
   recordSuccess: (hash: string) => void;
@@ -43,6 +62,7 @@ export const useBackupStore = create<BackupState>()(
   persist(
     (set) => ({
       config: null,
+      notifications: DEFAULT_NOTIFICATIONS,
       intervalMinutes: 0,
       lastBackupAt: null,
       lastBackedUpHash: null,
@@ -50,6 +70,7 @@ export const useBackupStore = create<BackupState>()(
       lastError: null,
 
       setConfig: (config) => set({ config, lastError: null, status: "idle" }),
+      setNotifications: (notifications) => set({ notifications }),
       setIntervalMinutes: (intervalMinutes) => set({ intervalMinutes }),
       setSyncing: () => set({ status: "syncing", lastError: null }),
       recordSuccess: (hash) =>
@@ -62,6 +83,7 @@ export const useBackupStore = create<BackupState>()(
       storage: createJSONStorage(() => ionicStorage),
       partialize: (state) => ({
         config: state.config,
+        notifications: state.notifications,
         intervalMinutes: state.intervalMinutes,
         lastBackupAt: state.lastBackupAt,
         lastBackedUpHash: state.lastBackedUpHash,

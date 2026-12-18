@@ -16,7 +16,7 @@ import Habit from "../components/Habit";
 import BackupModal from "../components/BackupModal";
 import { useHabitStore } from "../storages/zustandStore";
 import { useBackupStore } from "../storages/backupStore";
-import { hashBackupData, isBackupDue, syncFromRemote, runBackup } from "../services/s3Backup";
+import { hashBackupData, isBackupDue, syncFromRemote, runBackupAndNotify } from "../services/s3Backup";
 import { useTimerStore } from "../storages/timerStore";
 import { useShallow } from "zustand/shallow";
 import { useEffect, useRef, useState } from "react";
@@ -55,7 +55,7 @@ const Home: React.FC = () => {
     if (!config || intervalMinutes <= 0) return;
 
     const tick = () => {
-      if (isBackupDue()) runBackup({ onlyIfChanged: true });
+      if (isBackupDue()) void runBackupAndNotify({ onlyIfChanged: true });
     };
     const id = setInterval(tick, Math.min(intervalMinutes, 5) * 60_000); // re-check at least every 5 min
     const onVisible = () => document.visibilityState === "visible" && tick();
