@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Timer, useTimer } from "@ark-ui/react/timer";
 import { Pause, Play, Plus, RotateCcw, X } from "lucide-react";
 import { getProgressedValues, TimerType, useTimerStore } from "../storages/timerStore";
@@ -36,12 +36,12 @@ function EMOM({ timer }: { timer: TimerType }) {
   const successSound = useSound("notification/success");
   const completedSound = useSound("notification/completed");
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     arkTimer.pause();
     lastPlayedSecond.current = null;
     setCompleted(false);
     arkTimer.reset();
-  };
+  }, [arkTimer]);
 
   // Track the last second played so sub-second intervals don't repeat the sound
   const lastPlayedSecond = useRef<number | null>(null);
@@ -57,10 +57,13 @@ function EMOM({ timer }: { timer: TimerType }) {
     ) {
       lastPlayedSecond.current = currentSeconds;
       warningSound
-        .play()
-        .then(() => warningSound.play())
-        .then(() => warningSound.play())
-        .finally(() => successSound.play());
+        .play({ rate: 1.75 })
+        .then(() => warningSound.play({ rate: 1.75 }))
+        .then(() => warningSound.play({ rate: 1.75 }))
+        .finally(() => {
+          successSound.play();
+          lastPlayedSecond.current = null;
+        });
     }
   }
 
@@ -75,15 +78,15 @@ function EMOM({ timer }: { timer: TimerType }) {
     if (completed && !arkTimer.running) {
       setCompleted(false);
       warningSound
-        .play()
-        .then(() => warningSound.play())
-        .then(() => warningSound.play())
+        .play({ rate: 1.75 })
+        .then(() => warningSound.play({ rate: 1.75 }))
+        .then(() => warningSound.play({ rate: 1.75 }))
         .then(() => completedSound.play())
         .finally(() => {
-          arkTimer.reset();
+          handleReset();
         });
     }
-  }, [completed, arkTimer, warningSound, completedSound]);
+  }, [completed, arkTimer, warningSound, completedSound, handleReset]);
 
   return (
     <>
@@ -162,7 +165,7 @@ function EMOM({ timer }: { timer: TimerType }) {
                             />
                             <IonText
                               color="medium"
-                              className="mt-1.5 text-[10px] font-medium uppercase tracking-widest"
+                              className="mt-1.75 text-[10px] font-medium uppercase tracking-widest"
                             >
                               {label}
                             </IonText>
@@ -180,7 +183,7 @@ function EMOM({ timer }: { timer: TimerType }) {
 
                 {/* Clean flexbox row for controls */}
                 <Timer.Control className="flex items-center justify-center gap-3 pt-6">
-                  <Timer.ActionTrigger hidden={completed || arkTimer.running} action="start" asChild>
+                  <Timer.ActionTrigger hidden={arkTimer.running || arkTimer.paused} action="start" asChild>
                     <IonButton color="light" shape="round" aria-label="Start">
                       <Play size={18} />
                     </IonButton>
