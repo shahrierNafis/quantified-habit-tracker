@@ -39,31 +39,45 @@ function EMOM({ timer }: { timer: TimerType }) {
   const handleReset = useCallback(() => {
     arkTimer.pause();
     lastPlayedSecond.current = null;
+    lastPlayedMinute.current = null;
     setCompleted(false);
     arkTimer.reset();
   }, [arkTimer]);
 
   // Track the last second played so sub-second intervals don't repeat the sound
   const lastPlayedSecond = useRef<number | null>(null);
+  const lastPlayedMinute = useRef<number | null>(null);
 
   function handleTick(details: {
     value: number; // total milliseconds remaining/elapsed
     time: { days: number; hours: number; minutes: number; seconds: number; milliseconds: number };
   }) {
     const currentSeconds = details.time.seconds;
+    const currentMinutes = details.time.minutes;
+
     if (
-      currentSeconds === timer.restAt + (arkTimer.time.minutes < timer.progression ? 1 : 0) &&
-      lastPlayedSecond.current !== currentSeconds
+      (currentSeconds === 0 && lastPlayedSecond.current !== currentSeconds) ||
+      lastPlayedMinute.current !== currentMinutes
     ) {
       lastPlayedSecond.current = currentSeconds;
+      lastPlayedMinute.current = currentMinutes;
+      warningSound.play({ rate: 1 }).finally(() => {});
+    }
+
+    if (
+      (currentSeconds === timer.restAt + (arkTimer.time.minutes < timer.progression ? 1 : 0) &&
+        lastPlayedSecond.current !== currentSeconds) ||
+      lastPlayedMinute.current !== currentMinutes
+    ) {
+      lastPlayedSecond.current = currentSeconds;
+      lastPlayedMinute.current = currentMinutes;
       warningSound
-        .play({ rate: 1.75 })
-        .then(() => warningSound.play({ rate: 1.75 }))
-        .then(() => warningSound.play({ rate: 1.75 }))
-        .finally(() => {
-          successSound.play();
-          lastPlayedSecond.current = null;
-        });
+        .play({ rate: 1.5 })
+        .then(() => warningSound.play({ rate: 2 }))
+        .then(() => warningSound.play({ rate: 3 }))
+        // .then(() => warningSound.play({ rate: 4 }))
+        // .then(() => warningSound.play({ rate: 5 }))
+        .finally(() => successSound.play());
     }
   }
 
@@ -79,8 +93,10 @@ function EMOM({ timer }: { timer: TimerType }) {
       setCompleted(false);
       warningSound
         .play({ rate: 1.75 })
-        .then(() => warningSound.play({ rate: 1.75 }))
-        .then(() => warningSound.play({ rate: 1.75 }))
+        .then(() => warningSound.play({ rate: 2 }))
+        .then(() => warningSound.play({ rate: 3 }))
+        // .then(() => warningSound.play({ rate: 4 }))
+        // .then(() => warningSound.play({ rate: 5 }))
         .then(() => completedSound.play())
         .finally(() => {
           handleReset();
