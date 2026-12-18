@@ -16,12 +16,22 @@ import Habit from "../components/Habit";
 import BackupModal from "../components/BackupModal";
 import { useHabitStore } from "../storages/zustandStore";
 import { useBackupStore } from "../storages/backupStore";
-import { hashHabits, isBackupDue, syncFromRemote, runBackup } from "../services/s3Backup";
+import { hashBackupData, isBackupDue, syncFromRemote, runBackup } from "../services/s3Backup";
+import { useTimerStore } from "../storages/timerStore";
 import { useShallow } from "zustand/shallow";
 import { useEffect, useRef, useState } from "react";
 
 const Home: React.FC = () => {
   const habits = useHabitStore(useShallow((state) => state.habits));
+  const deletedHabits = useHabitStore((state) => state.deletedIds);
+  const timers = useTimerStore((state) => state.timers);
+  const deletedTimers = useTimerStore((state) => state.deletedIds);
+  const backupHash = hashBackupData(
+    habits,
+    deletedHabits,
+    timers,
+    deletedTimers,
+  );
   const [backupOpen, setBackupOpen] = useState(false);
 
   const config = useBackupStore((s) => s.config);
@@ -29,10 +39,11 @@ const Home: React.FC = () => {
   const lastBackedUpHash = useBackupStore((s) => s.lastBackedUpHash);
   const backupError = useBackupStore((s) => s.status === "error");
 
-  // Load local data first, then pull habits that exist only in the bucket.
+  // Load local data first, then pull habits and timers that exist only in the bucket.
   useEffect(() => {
     (async () => {
       await useHabitStore.persist.rehydrate();
+      await useTimerStore.persist.rehydrate();
       await useBackupStore.persist.rehydrate();
       if (useBackupStore.getState().config) await syncFromRemote();
     })();
@@ -60,7 +71,7 @@ const Home: React.FC = () => {
     ? cloudUploadOutline
     : backupError
       ? cloudOfflineOutline
-      : lastBackedUpHash === hashHabits(habits)
+      : lastBackedUpHash === backupHash
         ? cloudDoneOutline
         : cloudUploadOutline;
   const addHabitAlert = useRef<HTMLIonAlertElement | null>(null);

@@ -21,7 +21,8 @@ import { useEffect, useState } from "react";
 import { useShallow } from "zustand/shallow";
 import { BackupConfig, EMPTY_CONFIG, useBackupStore } from "../storages/backupStore";
 import { useHabitStore } from "../storages/zustandStore";
-import { hashHabits, syncFromRemote, runBackup } from "../services/s3Backup";
+import { useTimerStore } from "../storages/timerStore";
+import { hashBackupData, syncFromRemote, runBackup } from "../services/s3Backup";
 
 type Props = { isOpen: boolean; onClose: () => void };
 
@@ -54,6 +55,9 @@ const BackupModal: React.FC<Props> = ({ isOpen, onClose }) => {
     })),
   );
   const habits = useHabitStore((s) => s.habits);
+  const deletedHabits = useHabitStore((s) => s.deletedIds);
+  const timers = useTimerStore((s) => s.timers);
+  const deletedTimers = useTimerStore((s) => s.deletedIds);
 
   const [draft, setDraft] = useState<BackupConfig>(config ?? EMPTY_CONFIG);
   const [toast, setToast] = useState<string | null>(null);
@@ -66,7 +70,8 @@ const BackupModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
   const syncing = status === "syncing";
   const canSave = !!(draft.endpoint.trim() && draft.bucket.trim() && draft.accessKeyId.trim() && draft.secretAccessKey);
-  const upToDate = !!config && lastBackedUpHash === hashHabits(habits);
+  const upToDate =
+    !!config && lastBackedUpHash === hashBackupData(habits, deletedHabits, timers, deletedTimers);
   const lastBackupText = lastBackupAt ? new Date(lastBackupAt).toLocaleString() : null;
 
   const statusText = (() => {
@@ -98,6 +103,8 @@ const BackupModal: React.FC<Props> = ({ isOpen, onClose }) => {
     const parts = [
       added > 0 && `restored ${added} habit${added === 1 ? "" : "s"}`,
       removed > 0 && `removed ${removed} deleted elsewhere`,
+      result.addedTimers > 0 && `restored ${result.addedTimers} timer${result.addedTimers === 1 ? "" : "s"}`,
+      result.removedTimers > 0 && `removed ${result.removedTimers} timer${result.removedTimers === 1 ? "" : "s"} deleted elsewhere`,
     ].filter(Boolean);
     setToast(parts.length ? `Connected: ${parts.join(", ")}.` : "Connected and backed up.");
   };

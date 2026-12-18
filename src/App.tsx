@@ -1,7 +1,19 @@
 import { Navigate, Route } from "react-router-dom";
-import { IonApp, IonRouterOutlet, setupIonicReact } from "@ionic/react";
+import {
+  IonApp,
+  IonIcon,
+  IonLabel,
+  IonRouterOutlet,
+  IonTabBar,
+  IonTabButton,
+  IonTabs,
+  setupIonicReact,
+} from "@ionic/react";
 import { IonReactRouter } from "@ionic/react-router";
 import Home from "./pages/Home";
+import Timers from "./pages/Timers";
+import { homeOutline, timerOutline } from "ionicons/icons";
+import { ThemeProvider } from "@/components/theme-provider";
 
 /* Core CSS required for Ionic components to work properly */
 import "@ionic/react/css/core.css";
@@ -39,14 +51,29 @@ setupIonicReact({
 const basename = import.meta.env.BASE_URL.replace(/\/$/, "");
 // → "/quantified-habit-tracker"
 const App: React.FC = () => (
-  <IonApp>
-    <IonReactRouter basename={basename}>
-      <IonRouterOutlet>
-        <Route path="/home" element={<Home />} />
-        <Route path="/" element={<Navigate to="/home" replace />} />
-      </IonRouterOutlet>
-    </IonReactRouter>
-  </IonApp>
+  <ThemeProvider>
+    <IonApp className="dark">
+      <IonReactRouter basename={basename}>
+        <IonTabs>
+          <IonRouterOutlet>
+            <Route path="/home" element={<Home />} />
+            <Route path="/timers" element={<Timers />} />
+            <Route path="/" element={<Navigate to="/home" replace />} />
+          </IonRouterOutlet>
+          <IonTabBar slot="bottom">
+            <IonTabButton tab="home" href="/home">
+              <IonIcon icon={homeOutline} />
+              <IonLabel>Habits</IonLabel>
+            </IonTabButton>
+            <IonTabButton tab="timers" href="/timers">
+              <IonIcon icon={timerOutline} />
+              <IonLabel>Timers</IonLabel>
+            </IonTabButton>
+          </IonTabBar>
+        </IonTabs>
+      </IonReactRouter>
+    </IonApp>{" "}
+  </ThemeProvider>
 );
 
 export default App;
