@@ -50,7 +50,7 @@ function Habit(props: { habit: HabitType }) {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [props.habit.id]);
 
   return (
     <>
@@ -123,7 +123,9 @@ function Habit(props: { habit: HabitType }) {
                     {item.capitalized}:
                   </IonButton>
                   <IonButton onClick={() => setOpenSetSizeOfCycleAlert(props.habit.id)}>
-                    {props.habit.sizeOfCycle}
+                    {props.habit.sizeOfCycle > 1000
+                      ? props.habit.sizeOfCycle.toExponential().replace(/e\+?/, "×10^")
+                      : props.habit.sizeOfCycle}
                   </IonButton>
 
                   <IonButton disabled>
@@ -134,7 +136,9 @@ function Habit(props: { habit: HabitType }) {
                   </IonButton>
                   <IonButton disabled>=</IonButton>
                   <IonButton id={`set-${item.kebabCase}` + props.habit.id}>
-                    {props.habit[item.camelCase as "total" | "todaysNumber"]}
+                    {props.habit[item.camelCase as "total" | "todaysNumber"] > 1000
+                      ? props.habit[item.camelCase as "total" | "todaysNumber"].toExponential().replace(/e\+?/, "×10^")
+                      : props.habit[item.camelCase as "total" | "todaysNumber"]}
                   </IonButton>
                 </ApplyAttributes>
                 <IonAlert
